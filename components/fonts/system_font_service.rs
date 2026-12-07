@@ -42,6 +42,7 @@ struct ResolvedGenericFontFamilies {
     fantasy: OnceCell<LowercaseFontFamilyName>,
     cursive: OnceCell<LowercaseFontFamilyName>,
     system_ui: OnceCell<LowercaseFontFamilyName>,
+    math: OnceCell<LowercaseFontFamilyName>,
 }
 
 #[derive(Eq, Hash, MallocSizeOf, PartialEq)]
@@ -334,6 +335,7 @@ impl SystemFontService {
             GenericFontFamily::Cursive => &self.generic_fonts.cursive,
             GenericFontFamily::Fantasy => &self.generic_fonts.fantasy,
             GenericFontFamily::SystemUi => &self.generic_fonts.system_ui,
+            GenericFontFamily::Math => &self.generic_fonts.math,
         };
 
         resolved_font

@@ -41,6 +41,7 @@ layout_api = { workspace = true }
 log = { workspace = true }
 malloc_size_of = { workspace = true }
 malloc_size_of_derive = { workspace = true }
+mjw = { git = "https://github.com/eerii/mjw", branch = "main" }
 net_traits = { workspace = true }
 num-derive = { workspace = true }
 num-traits = { workspace = true }

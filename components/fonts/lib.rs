@@ -9,6 +9,7 @@ mod font_context;
 pub mod font_feature_values;
 mod font_store;
 mod glyph;
+mod math;
 #[expect(unsafe_code)]
 pub mod platform; // Public because integration tests need this
 mod shapers;
@@ -29,8 +30,10 @@ pub use fonts_traits::*;
 pub(crate) use glyph::*;
 pub use glyph::{GlyphInfo, ShapedText, ShapedTextSlice, ShapedTextSlicer, TrailingWhiteSpace};
 use icu_locale_core::subtags::Language;
+pub use math::MathFontRef;
 pub use platform::font_list::fallback_font_families;
 pub(crate) use shapers::*;
+pub use skrifa;
 pub use system_font_service::SystemFontService;
 pub use system_font_service_proxy::SystemFontServiceProxy;
 use unicode_properties::{EmojiStatus, UnicodeEmoji, emoji};

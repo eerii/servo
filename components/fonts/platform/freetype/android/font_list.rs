@@ -585,6 +585,8 @@ pub(crate) fn default_system_generic_font_family(
         GenericFontFamily::Cursive => "cursive",
         GenericFontFamily::Fantasy => "serif",
         GenericFontFamily::SystemUi => "Droid Sans",
+        // TODO: resolve `math` to a math font list; this backend has no math fonts.
+        GenericFontFamily::Math => "serif",
     }
     .into()
 }

@@ -220,6 +220,29 @@ pub fn fallback_font_families(options: FallbackFontSelectionOptions) -> Vec<&'st
     families
 }
 
+/// Math fonts in preference order. Taken from WebKit's `mathFontList()` and Gecko's
+/// `font.name-list.serif.x-math`. The fonts before `serif` all have an OpenType MATH table.
+const MATH_FONT_FAMILIES: &[&str] = &[
+    // Computer Modern style, familiar to TeX users.
+    "Latin Modern Math",
+    // Times style, ordered by Unicode coverage and bug fixes (STIX Two before XITS before STIX).
+    "STIX Two Math",
+    "XITS Math",
+    "STIX Math",
+    "Libertinus Math",
+    "TeX Gyre Termes Math",
+    // Bookman and Century Schoolbook style.
+    "TeX Gyre Bonum Math",
+    "TeX Gyre Schola",
+    "DejaVu Math TeX Gyre",
+    "TeX Gyre Pagella Math",
+    "Asana Math",
+    "Cambria Math",
+    "STIXGeneral",
+    "DejaVu Serif",
+    "serif",
+];
+
 pub(crate) fn default_system_generic_font_family(
     generic: GenericFontFamily,
 ) -> LowercaseFontFamilyName {
@@ -230,11 +253,27 @@ pub(crate) fn default_system_generic_font_family(
         GenericFontFamily::Cursive => c"cursive",
         GenericFontFamily::Fantasy => c"fantasy",
         GenericFontFamily::SystemUi => c"sans-serif",
+        // Unused: `math` has no fontconfig alias, so it uses `MATH_FONT_FAMILIES` instead.
+        GenericFontFamily::Math => c"serif",
     };
 
     let generic_name_ptr = generic_string.as_ptr();
     unsafe {
-        let pattern = FcNameParse(generic_name_ptr as *mut FcChar8);
+        let pattern = if generic == GenericFontFamily::Math {
+            // One family list lets fontconfig pick the best math font that is actually installed.
+            let pattern = FcPatternCreate();
+            for family in MATH_FONT_FAMILIES {
+                let family = CString::new(*family).expect("Font family name contains a NUL byte");
+                FcPatternAddString(
+                    pattern,
+                    FC_FAMILY.as_ptr() as *mut c_char,
+                    family.as_ptr() as *const FcChar8,
+                );
+            }
+            pattern
+        } else {
+            FcNameParse(generic_name_ptr as *mut FcChar8)
+        };
         FcConfigSubstitute(ptr::null_mut(), pattern, FcMatchPattern);
         FcDefaultSubstitute(pattern);
 
@@ -271,6 +310,7 @@ pub(crate) fn default_system_generic_font_family(
         GenericFontFamily::Cursive => "Comic Sans MS",
         GenericFontFamily::Fantasy => "Impact",
         GenericFontFamily::SystemUi => "Noto Sans",
+        GenericFontFamily::Math => "Latin Modern Math",
     }
     .into()
 }

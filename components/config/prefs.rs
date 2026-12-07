@@ -65,6 +65,10 @@ pub fn set(preferences: Preferences) {
         preferences.layout_css_container_queries_enabled
     );
     stylo_static_prefs::set_pref!(
+        "layout.css.display-math.enabled",
+        preferences.mathml_core_enabled
+    );
+    stylo_static_prefs::set_pref!(
         "layout.css.ellipse-corners.enabled",
         preferences.layout_css_ellipse_corners_enabled
     );
@@ -624,7 +628,7 @@ impl Preferences {
             layout_threads: 3,
             layout_parallelism_job_count_minimum: 4,
             layout_parallelism_job_size_minimum: 16,
-            mathml_core_enabled: false,
+            mathml_core_enabled: true,
             media_glvideo_enabled: false,
             media_testing_enabled: false,
             network_connection_timeout: 15,

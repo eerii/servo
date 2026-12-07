@@ -391,10 +391,18 @@ impl FontFaceSet {
                 .collect()
         };
 
+        let mut any_loaded = false;
         for (font_face, succeeded) in matching_font_faces {
             if font_face.handle_css_font_load_finished(cx, succeeded) {
+                any_loaded |= succeeded;
                 self.handle_font_face_status_changed(cx, &font_face);
             }
+        }
+        // A face that only now finished downloading changes how the text it applies to is laid
+        // out, so the document has to be laid out again; the face was added to the font context
+        // when the rule was parsed, long before its data arrived.
+        if any_loaded && let Some(window) = self.global().downcast::<Window>() {
+            window.Document().dirty_all_nodes(cx.no_gc());
         }
     }
 

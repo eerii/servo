@@ -406,8 +406,24 @@ impl Font {
     /// Return the horizontal metrics of this font. The ascent and descent are measured from the
     /// alphabetic baseline of the font.
     pub fn horizontal_metrics(&self) -> &Arc<FontMetrics> {
-        self.horizontal_metrics
-            .get_or_init(|| Arc::new(self.handle.metrics()))
+        self.horizontal_metrics.get_or_init(|| {
+            let mut metrics = self.handle.metrics();
+            // MathML Core, section "Text layout": user agents must take the `USE_TYPO_METRICS`
+            // flag (OS/2 `fsSelection` bit 7) into account when laying out text, so that the tall
+            // glyphs of math fonts do not inflate the line spacing. The platform metrics above
+            // are the `hhea` or Windows ones, so use `sTypoAscender`/`sTypoDescender` instead
+            // when the font asks for it.
+            let skrifa_font = self.skrifa_font();
+            let skrifa_metrics = skrifa_font.metrics();
+            if skrifa_metrics.use_typo_metrics &&
+                let Some(typo_line) = skrifa_metrics.typo_line
+            {
+                let scale = metrics.em_size.to_f64_px() / skrifa_font.units_per_em() as f64;
+                metrics.ascent = Au::from_f64_px(typo_line.ascender.to_f64() * scale);
+                metrics.descent = Au::from_f64_px(-typo_line.descender.to_f64() * scale);
+            }
+            Arc::new(metrics)
+        })
     }
 
     /// Return the vertical metrics of this font, synthesizing when necessary. The ascent and
@@ -547,7 +563,7 @@ impl Font {
     }
 
     /// Return a reference to the [`SkrifaFont`] for this [`Font`].
-    pub(crate) fn skrifa_font(&self) -> &Arc<SkrifaFont> {
+    pub fn skrifa_font(&self) -> &Arc<SkrifaFont> {
         &self.skrifa_font
     }
 

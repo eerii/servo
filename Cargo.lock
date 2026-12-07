@@ -5343,6 +5343,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "mjw"
+version = "0.1.0"
+source = "git+https://github.com/eerii/mjw?branch=main#c889a7e6a347eb66ba21e1ca6eec9de6a2380eba"
+dependencies = [
+ "app_units",
+ "euclid",
+ "phf",
+ "phf_codegen",
+ "serde_json",
+ "stylo",
+]
+
+[[package]]
 name = "ml-dsa"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8093,7 +8106,7 @@ dependencies = [
 [[package]]
 name = "selectors"
 version = "0.43.0"
-source = "git+https://github.com/servo/stylo?rev=37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b#37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b"
+source = "git+https://github.com/eerii/stylo?branch=mathml#65be6c91ab59a1a3673080c0ec242aa51f3dae1b"
 dependencies = [
  "bitflags 2.13.2",
  "cssparser",
@@ -8753,6 +8766,7 @@ dependencies = [
  "log",
  "malloc_size_of_derive",
  "memmap2",
+ "mjw",
  "num-traits",
  "objc2 0.6.5",
  "objc2-core-foundation",
@@ -8876,6 +8890,7 @@ dependencies = [
  "kurbo",
  "log",
  "malloc_size_of_derive",
+ "mjw",
  "num-derive",
  "num-traits",
  "once_cell",
@@ -10032,7 +10047,7 @@ dependencies = [
 [[package]]
 name = "servo_arc"
 version = "0.6.0"
-source = "git+https://github.com/servo/stylo?rev=37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b#37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b"
+source = "git+https://github.com/eerii/stylo?branch=mathml#65be6c91ab59a1a3673080c0ec242aa51f3dae1b"
 dependencies = [
  "serde",
  "stable_deref_trait",
@@ -10524,7 +10539,7 @@ dependencies = [
 [[package]]
 name = "stylo"
 version = "0.25.0"
-source = "git+https://github.com/servo/stylo?rev=37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b#37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b"
+source = "git+https://github.com/eerii/stylo?branch=mathml#65be6c91ab59a1a3673080c0ec242aa51f3dae1b"
 dependencies = [
  "app_units",
  "arrayvec",
@@ -10583,7 +10598,7 @@ dependencies = [
 [[package]]
 name = "stylo_atoms"
 version = "0.25.0"
-source = "git+https://github.com/servo/stylo?rev=37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b#37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b"
+source = "git+https://github.com/eerii/stylo?branch=mathml#65be6c91ab59a1a3673080c0ec242aa51f3dae1b"
 dependencies = [
  "string_cache",
  "string_cache_codegen",
@@ -10592,7 +10607,7 @@ dependencies = [
 [[package]]
 name = "stylo_derive"
 version = "0.25.0"
-source = "git+https://github.com/servo/stylo?rev=37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b#37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b"
+source = "git+https://github.com/eerii/stylo?branch=mathml#65be6c91ab59a1a3673080c0ec242aa51f3dae1b"
 dependencies = [
  "darling 0.20.11",
  "proc-macro2",
@@ -10604,7 +10619,7 @@ dependencies = [
 [[package]]
 name = "stylo_dom"
 version = "0.25.0"
-source = "git+https://github.com/servo/stylo?rev=37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b#37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b"
+source = "git+https://github.com/eerii/stylo?branch=mathml#65be6c91ab59a1a3673080c0ec242aa51f3dae1b"
 dependencies = [
  "bitflags 2.13.2",
  "stylo_malloc_size_of",
@@ -10613,7 +10628,7 @@ dependencies = [
 [[package]]
 name = "stylo_malloc_size_of"
 version = "0.25.0"
-source = "git+https://github.com/servo/stylo?rev=37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b#37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b"
+source = "git+https://github.com/eerii/stylo?branch=mathml#65be6c91ab59a1a3673080c0ec242aa51f3dae1b"
 dependencies = [
  "app_units",
  "cssparser",
@@ -10632,7 +10647,7 @@ dependencies = [
 [[package]]
 name = "stylo_static_prefs"
 version = "0.25.0"
-source = "git+https://github.com/servo/stylo?rev=37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b#37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b"
+source = "git+https://github.com/eerii/stylo?branch=mathml#65be6c91ab59a1a3673080c0ec242aa51f3dae1b"
 dependencies = [
  "toml 1.2.3+spec-1.1.0",
 ]
@@ -10640,7 +10655,7 @@ dependencies = [
 [[package]]
 name = "stylo_traits"
 version = "0.25.0"
-source = "git+https://github.com/servo/stylo?rev=37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b#37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b"
+source = "git+https://github.com/eerii/stylo?branch=mathml#65be6c91ab59a1a3673080c0ec242aa51f3dae1b"
 dependencies = [
  "app_units",
  "bitflags 2.13.2",
@@ -11058,7 +11073,7 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 [[package]]
 name = "to_shmem"
 version = "0.8.0"
-source = "git+https://github.com/servo/stylo?rev=37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b#37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b"
+source = "git+https://github.com/eerii/stylo?branch=mathml#65be6c91ab59a1a3673080c0ec242aa51f3dae1b"
 dependencies = [
  "cssparser",
  "hashbrown 0.17.2",
@@ -11072,7 +11087,7 @@ dependencies = [
 [[package]]
 name = "to_shmem_derive"
 version = "0.3.0"
-source = "git+https://github.com/servo/stylo?rev=37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b#37a10b5fff6240ce28e0bb159ef1db62b0a8fb5b"
+source = "git+https://github.com/eerii/stylo?branch=mathml#65be6c91ab59a1a3673080c0ec242aa51f3dae1b"
 dependencies = [
  "darling 0.20.11",
  "proc-macro2",
