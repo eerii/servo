@@ -3,10 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // https://w3c.github.io/mathml-core/#dom-mathmlelement
-[Exposed=Window, Pref="mathml_core_enabled"]
+[Exposed=Window]
 interface MathMLElement : Element {
 
 };
 
+MathMLElement includes ElementCSSInlineStyle;
 MathMLElement includes GlobalEventHandlers;
 MathMLElement includes HTMLOrSVGOrMathMLElement;

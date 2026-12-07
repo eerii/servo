@@ -551,6 +551,11 @@ impl<'dom> style::dom::TElement for ServoDangerousStyleElement<'dom> {
                 return true;
             }
 
+            // Math layout reads these while building the boxes.
+            if old.get_math() != new.get_math() {
+                return true;
+            }
+
             if old.get_position().order != new.get_position().order {
                 return true;
             }

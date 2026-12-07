@@ -116,7 +116,9 @@ use crate::dom::bindings::domname::{
     self, is_valid_attribute_local_name, namespace_from_domstring,
 };
 use crate::dom::bindings::error::{Error, ErrorResult, Fallible};
-use crate::dom::bindings::inheritance::{Castable, ElementTypeId, HTMLElementTypeId, NodeTypeId};
+use crate::dom::bindings::inheritance::{
+    Castable, ElementTypeId, HTMLElementTypeId, MathMLElementTypeId, NodeTypeId,
+};
 use crate::dom::bindings::num::Finite;
 use crate::dom::bindings::refcounted::{Trusted, TrustedPromise};
 use crate::dom::bindings::root::{Dom, DomRoot, LayoutDom, MutNullableDom, ToLayout};
@@ -176,6 +178,7 @@ use crate::dom::html::interactive::htmldialogelement::HTMLDialogElement;
 use crate::dom::html::internals::elementinternals::ElementInternals;
 use crate::dom::intersectionobserver::{IntersectionObserver, IntersectionObserverRegistration};
 use crate::dom::iterators::ShadowIncluding;
+use crate::dom::mathmlanchorelement::MathMLAnchorElement;
 use crate::dom::mathmlelement::MathMLElement;
 use crate::dom::mutationobserver::{Mutation, MutationObserver};
 use crate::dom::namednodemap::NamedNodeMap;
@@ -1840,6 +1843,10 @@ impl Element {
 
     pub(crate) fn is_svg_element(&self) -> bool {
         self.namespace == ns!(svg)
+    }
+
+    pub(crate) fn is_mathml_element(&self) -> bool {
+        self.namespace == ns!(mathml)
     }
 
     pub(crate) fn html_element_in_html_document(&self) -> bool {
@@ -5660,6 +5667,12 @@ impl Element {
                 HTMLElementTypeId::HTMLAnchorElement,
             )) => {
                 let element = self.downcast::<HTMLAnchorElement>().unwrap();
+                Some(element as &dyn Activatable)
+            },
+            NodeTypeId::Element(ElementTypeId::MathMLElement(
+                MathMLElementTypeId::MathMLAnchorElement,
+            )) => {
+                let element = self.downcast::<MathMLAnchorElement>().unwrap();
                 Some(element as &dyn Activatable)
             },
             NodeTypeId::Element(ElementTypeId::HTMLElement(HTMLElementTypeId::HTMLAreaElement)) => {

@@ -21,7 +21,9 @@ use stylo_dom::ElementState;
 use crate::dom::bindings::codegen::Bindings::HTMLOrSVGOrMathMLElementBinding::FocusOptions;
 use crate::dom::bindings::codegen::Bindings::MathMLElementBinding::MathMLElementMethods;
 use crate::dom::bindings::inheritance::Castable;
-use crate::dom::bindings::root::{DomRoot, LayoutDom, MutNullableDom};
+use crate::dom::bindings::root::{Dom, DomRoot, LayoutDom, MutNullableDom};
+use crate::dom::css::cssstyledeclaration::{CSSModificationAccess, CSSStyleOwner};
+use crate::dom::css::cssstyleproperties::CSSStyleProperties;
 use crate::dom::document::Document;
 use crate::dom::document::focus::FocusableArea;
 use crate::dom::domstringmap::DOMStringMap;
@@ -36,6 +38,7 @@ use crate::dom::window::scrolling_box::{ScrollAxisState, ScrollRequirement};
 pub(crate) struct MathMLElement {
     element: Element,
     dataset: MutNullableDom<DOMStringMap>,
+    style_decl: MutNullableDom<CSSStyleProperties>,
 }
 
 /// <https://w3c.github.io/mathml-core/#dom-mathmlelement>
@@ -54,6 +57,7 @@ impl MathMLElement {
                 document,
             ),
             dataset: Default::default(),
+            style_decl: Default::default(),
         }
     }
 
@@ -107,18 +111,45 @@ impl VirtualMethods for MathMLElement {
     }
 
     fn attribute_affects_presentational_hints(&self, attr: AttrRef<'_>) -> bool {
-        // TODO(tannal) Add `displaystyle` and `scriptlevel`.
         match attr.local_name() {
             &local_name!("mathcolor") |
             &local_name!("mathbackground") |
             &local_name!("mathsize") |
             &local_name!("dir") => true,
-            _ => self
-                .super_type()
-                .unwrap()
-                .attribute_affects_presentational_hints(attr),
+            name => {
+                is_math_longhand_attribute(name) ||
+                    self.super_type()
+                        .unwrap()
+                        .attribute_affects_presentational_hints(attr)
+            },
         }
     }
+}
+
+/// Whether the attribute is one the internal `math-*` longhands are read from.
+fn is_math_longhand_attribute(name: &LocalName) -> bool {
+    // `voffset` is not one of the atoms that `local_name!` knows.
+    &**name == "voffset" ||
+        matches!(
+            name,
+            &local_name!("form") |
+                &local_name!("lspace") |
+                &local_name!("rspace") |
+                &local_name!("accent") |
+                &local_name!("accentunder") |
+                &local_name!("width") |
+                &local_name!("height") |
+                &local_name!("depth") |
+                &local_name!("linethickness") |
+                &local_name!("stretchy") |
+                &local_name!("symmetric") |
+                &local_name!("largeop") |
+                &local_name!("movablelimits") |
+                &local_name!("minsize") |
+                &local_name!("maxsize") |
+                &local_name!("displaystyle") |
+                &local_name!("scriptlevel")
+        )
 }
 
 impl<'dom> LayoutDom<'dom, MathMLElement> {
@@ -131,8 +162,9 @@ impl<'dom> LayoutDom<'dom, MathMLElement> {
         push: &mut impl FnMut(PropertyDeclaration),
     ) {
         let url_data = UrlExtraData(document.url_for_layout().get_arc());
-        let parsing_mode =
-            ParsingMode::ALLOW_UNITLESS_LENGTH | ParsingMode::ALLOW_ALL_NUMERIC_VALUES;
+        // A MathML `<length-percentage>` needs a unit: `width="40"` is invalid and leaves the
+        // parameter at its default, so the unitless-length quirk stays off.
+        let parsing_mode = ParsingMode::ALLOW_ALL_NUMERIC_VALUES;
 
         let parser_context = ParserContext::new(
             Origin::Author,
@@ -147,7 +179,6 @@ impl<'dom> LayoutDom<'dom, MathMLElement> {
         );
 
         // Standard MathML Core presentational hints
-        // TODO(tannal) Add `displaystyle` and `scriptlevel`.
         // https://w3c.github.io/mathml-core/#dfn-mathcolor
         // https://w3c.github.io/mathml-core/#dfn-mathbackground
         // > In that case, the user agent is expected to treat
@@ -195,6 +226,29 @@ impl<'dom> LayoutDom<'dom, MathMLElement> {
             longhands::direction::parse_declared,
             push,
         );
+
+        // The attributes of the operator dictionary, the under/over scripts and the sized boxes
+        // that style resolves to the internal `math-*` longhands, so that math layout reads them
+        // off the cascade. A name that an element has no longhand for is a no-op.
+        let element = self.upcast::<Element>();
+        let element_name = style::LocalName::from(&**element.local_name());
+        element.each_attr_name_for_layout(|attribute| {
+            if !is_math_longhand_attribute(attribute) {
+                return;
+            }
+            let Some(value) = element.get_attr_val_for_layout(&ns!(), attribute) else {
+                return;
+            };
+            let declaration = style::values::specified::math::attribute_declaration(
+                &element_name,
+                &style::LocalName::from(&**attribute),
+                value,
+                &parser_context,
+            );
+            if let Some(declaration) = declaration {
+                push(declaration);
+            }
+        });
     }
 
     fn parse_mathml_attribute<F>(
@@ -240,6 +294,20 @@ impl<'dom> LayoutDom<'dom, MathMLElement> {
 }
 
 impl MathMLElementMethods<crate::DomTypeHolder> for MathMLElement {
+    /// <https://drafts.csswg.org/cssom/#dom-elementcssinlinestyle-style>
+    fn Style(&self, cx: &mut JSContext) -> DomRoot<CSSStyleProperties> {
+        self.style_decl.or_init(|| {
+            let global = self.owner_window();
+            CSSStyleProperties::new(
+                cx,
+                &global,
+                CSSStyleOwner::Element(Dom::from_ref(self.upcast())),
+                None,
+                CSSModificationAccess::ReadWrite,
+            )
+        })
+    }
+
     global_event_handlers!();
 
     /// <https://html.spec.whatwg.org/multipage/#dom-dataset>

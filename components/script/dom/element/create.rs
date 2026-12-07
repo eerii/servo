@@ -87,6 +87,7 @@ use crate::dom::html::htmlulistelement::HTMLUListElement;
 use crate::dom::html::htmlunknownelement::HTMLUnknownElement;
 use crate::dom::html::htmlvideoelement::HTMLVideoElement;
 use crate::dom::htmlmarqueeelement::HTMLMarqueeElement;
+use crate::dom::mathmlanchorelement::MathMLAnchorElement;
 use crate::dom::mathmlelement::MathMLElement;
 use crate::dom::svg::svgaelement::SVGAElement;
 use crate::dom::svg::svgcircleelement::SVGCircleElement;
@@ -163,6 +164,10 @@ fn create_mathml_element(
     assert_eq!(name.ns, ns!(mathml));
 
     if pref!(mathml_core_enabled) {
+        if name.local == local_name!("a") {
+            let obj = MathMLAnchorElement::new(cx, name.local, prefix, document, proto);
+            return DomRoot::upcast(obj);
+        }
         let obj = MathMLElement::new(cx, name.local, prefix, document, proto);
         DomRoot::upcast(obj)
     } else {
