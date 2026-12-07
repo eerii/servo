@@ -658,7 +658,10 @@ impl Fragment {
                     parent_info,
                 );
             },
-            Fragment::Text(_) | Fragment::Image(_) | Fragment::IFrame(_) => {},
+            Fragment::Text(_) |
+            Fragment::GlyphRun(_) |
+            Fragment::Image(_) |
+            Fragment::IFrame(_) => {},
         }
     }
 }

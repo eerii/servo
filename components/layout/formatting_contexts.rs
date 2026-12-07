@@ -25,6 +25,7 @@ use crate::flow::{BlockFormattingContext, BlockFormattingContextKind, ContentAli
 use crate::fragment_tree::{BaseFragmentInfo, FragmentFlags};
 use crate::geom::LogicalVec2;
 use crate::layout_box_base::{IndependentFormattingContextLayoutResult, LayoutBoxBase};
+use crate::mathml::MathFormattingContext;
 use crate::positioned::{LayoutRootLayoutInputs, PositioningContext};
 use crate::replaced::ReplacedContents;
 use crate::sizing::{
@@ -64,6 +65,7 @@ pub(crate) enum IndependentFormattingContextContents {
     Flex(FlexContainer),
     Grid(TaffyContainer),
     Table(Table),
+    Math(MathFormattingContext),
     // Other layout modes go here
 }
 
@@ -83,6 +85,7 @@ impl IndependentFormattingContextContents {
                 taffy_container.subtree_size()
             },
             IndependentFormattingContextContents::Table(table) => table.subtree_size(),
+            IndependentFormattingContextContents::Math(math) => math.subtree_size(),
         }
     }
 }
@@ -266,6 +269,14 @@ impl IndependentFormattingContext {
                     propagated_data,
                 ))
             },
+            DisplayInside::Math => {
+                IndependentFormattingContextContents::Math(MathFormattingContext::construct(
+                    context,
+                    node_and_style_info,
+                    non_replaced_contents,
+                    propagated_data,
+                ))
+            },
         }
     }
 
@@ -421,6 +432,9 @@ impl IndependentFormattingContext {
             IndependentFormattingContextContents::Table(table) => {
                 table.repair_style(context, new_style, &self.base)
             },
+            IndependentFormattingContextContents::Math(math) => {
+                math.repair_style(context, node, new_style)
+            },
         }
     }
 
@@ -526,6 +540,13 @@ impl IndependentFormattingContext {
                 positioning_context,
                 containing_block_for_children,
                 containing_block,
+            ),
+            IndependentFormattingContextContents::Math(math) => math.layout(
+                layout_context,
+                positioning_context,
+                containing_block_for_children,
+                lazy_block_size,
+                &self.base,
             ),
         }
     }
@@ -635,6 +656,7 @@ impl IndependentFormattingContext {
             IndependentFormattingContextContents::Flex(fc) => fc.layout_style(),
             IndependentFormattingContextContents::Grid(fc) => fc.layout_style(),
             IndependentFormattingContextContents::Table(fc) => fc.layout_style(None),
+            IndependentFormattingContextContents::Math(fc) => fc.layout_style(&self.base),
         }
     }
 
@@ -656,7 +678,8 @@ impl IndependentFormattingContext {
             IndependentFormattingContextContents::Table(_) => None,
             IndependentFormattingContextContents::Flow(_) |
             IndependentFormattingContextContents::Flex(_) |
-            IndependentFormattingContextContents::Grid(_) => self
+            IndependentFormattingContextContents::Grid(_) |
+            IndependentFormattingContextContents::Math(_) => self
                 .style()
                 .preferred_aspect_ratio_for_non_replaced(padding_border_sums),
         }
@@ -679,6 +702,9 @@ impl IndependentFormattingContext {
                 contents.attached_to_tree(layout_box)
             },
             IndependentFormattingContextContents::Table(contents) => {
+                contents.attached_to_tree(layout_box)
+            },
+            IndependentFormattingContextContents::Math(contents) => {
                 contents.attached_to_tree(layout_box)
             },
         }
@@ -704,6 +730,13 @@ impl IndependentFormattingContext {
             IndependentFormattingContextContents::Flow(block_formatting_context) => {
                 block_formatting_context.inline_formatting_context()
             },
+            _ => None,
+        }
+    }
+
+    pub(crate) fn math(&self) -> Option<&MathFormattingContext> {
+        match &self.contents {
+            IndependentFormattingContextContents::Math(math) => Some(math),
             _ => None,
         }
     }
@@ -738,6 +771,9 @@ impl ComputeInlineContentSizes for IndependentFormattingContextContents {
                 inner.compute_inline_content_sizes(layout_context, constraint_space)
             },
             Self::Table(inner) => {
+                inner.compute_inline_content_sizes(layout_context, constraint_space)
+            },
+            Self::Math(inner) => {
                 inner.compute_inline_content_sizes(layout_context, constraint_space)
             },
         }

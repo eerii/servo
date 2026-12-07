@@ -16,6 +16,7 @@ use style::properties::ComputedValues;
 use style::selector_parser::PseudoElement;
 use style::values::generics::counters::{Content, ContentItem};
 use style::values::specified::Quotes;
+use web_atoms::{local_name, ns};
 
 use crate::context::LayoutContext;
 use crate::dom::{BoxSlot, LayoutBox, NodeExt};
@@ -188,7 +189,16 @@ fn traverse_children_of<'dom>(
     for child in parent_element_info.node.flat_tree_children() {
         if child.is_text_node() {
             let info = NodeAndStyleInfo::new(child, child.style(&context.style_context));
-            handler.handle_text(&info, child.text_content().into());
+            let text = child.text_content();
+            // An `<mo>` whose content is a single `-` paints a minus sign. The spec is silent on
+            // this, both engines do it, and `mo-fallback-font` pins it.
+            // <https://bugzilla.mozilla.org/show_bug.cgi?id=1904220>
+            let text = if &*text == "-" && is_math_operator(parent_element_info) {
+                Cow::Borrowed("\u{2212}").into()
+            } else {
+                text.into()
+            };
+            handler.handle_text(&info, text);
         } else if child.is_element() {
             traverse_element(child, context, handler);
         }
@@ -197,6 +207,13 @@ fn traverse_children_of<'dom>(
     if is_element {
         traverse_eager_pseudo_element(PseudoElement::After, parent_element_info, context, handler);
     }
+}
+
+/// Whether this element is a MathML `<mo>`.
+fn is_math_operator(info: &NodeAndStyleInfo<'_>) -> bool {
+    info.node.as_element().is_some_and(|element| {
+        element.namespace() == &ns!(mathml) && *element.local_name() == local_name!("mo")
+    })
 }
 
 fn traverse_element<'dom>(

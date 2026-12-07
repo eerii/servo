@@ -62,7 +62,8 @@ use crate::display_list::paint_traversal::{PaintTraversal, PaintTraversalHandler
 use crate::fragment_tree::{
     BackgroundMode, BaseFragment, BoxFragment, BoxFragmentWithStyle,
     CumulativeContentRectCalculation, Fragment, FragmentFlags, FragmentStatus, FragmentTree,
-    IFrameFragment, ImageFragment, PositioningFragment, SpecificLayoutInfo, Tag, TextFragment,
+    GlyphRunFragment, IFrameFragment, ImageFragment, PositioningFragment, SpecificLayoutInfo, Tag,
+    TextFragment,
 };
 use crate::geom::{
     AuOrAuto, LengthPercentageOrAuto, PhysicalPoint, PhysicalRect, PhysicalSides, PhysicalSize,
@@ -1055,6 +1056,37 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
             return;
         }
         Fragment::build_display_list_for_text_fragment(fragment, self, state, &line_box_rect);
+    }
+
+    fn visit_glyph_run(&mut self, state: &TraversalState, fragment: &Arc<GlyphRunFragment>) {
+        fragment.base.visit_fragment(self);
+
+        let style = fragment.style.borrow();
+        if style.get_inherited_box().visibility != Visibility::Visible {
+            return;
+        }
+        let rect = fragment.base.rect().translate(state.origin.to_vector());
+        let common = self.common_properties(state, rect.to_webrender(), &style);
+        self.glyph_buffer.clear();
+        for glyph in &fragment.glyphs {
+            let point = glyph.point + rect.origin.to_vector();
+            self.glyph_buffer.push(GlyphInstance {
+                index: glyph.glyph,
+                point: LayoutPoint::new(point.x.to_f32_px(), point.y.to_f32_px()),
+            });
+        }
+        if self.glyph_buffer.is_empty() {
+            return;
+        }
+        let color = *style.get_color();
+        self.webrender_display_list_builder.push_text(
+            &common,
+            rect.to_webrender(),
+            &self.glyph_buffer,
+            fragment.font_key,
+            rgba(color),
+            None,
+        );
     }
 
     fn visit_positioning(&mut self, _state: &TraversalState, fragment: &Arc<PositioningFragment>) {

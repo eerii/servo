@@ -50,6 +50,9 @@ pub(crate) enum Fragment {
     /// original tree order during stacking context tree / display list construction.
     AbsoluteOrFixedPositionedPlaceholder(ArcRefCell<HoistedSharedFragment>),
     Text(#[conditional_malloc_size_of] Arc<TextFragment>),
+    /// A run of glyphs at fixed positions that no shaping of the source text produces, such as a
+    /// stretched MathML surd or fence.
+    GlyphRun(#[conditional_malloc_size_of] Arc<GlyphRunFragment>),
     Image(#[conditional_malloc_size_of] Arc<ImageFragment>),
     IFrame(#[conditional_malloc_size_of] Arc<IFrameFragment>),
 }
@@ -139,6 +142,23 @@ pub(crate) struct TextFragment {
     pub is_empty_for_text_cursor: bool,
 }
 
+/// One glyph of a [`GlyphRunFragment`], with its pen position relative to the top-left of the
+/// fragment.
+#[derive(Clone, Copy, Debug, MallocSizeOf)]
+pub(crate) struct PositionedGlyph {
+    pub glyph: u32,
+    pub point: PhysicalPoint<Au>,
+}
+
+#[derive(MallocSizeOf)]
+pub(crate) struct GlyphRunFragment {
+    pub base: BaseFragment,
+    pub style: SharedStyle,
+    pub font: FontRef,
+    pub font_key: FontInstanceKey,
+    pub glyphs: Vec<PositionedGlyph>,
+}
+
 #[derive(MallocSizeOf)]
 pub(crate) struct ImageFragment {
     pub base: BaseFragment,
@@ -176,6 +196,7 @@ impl Fragment {
             )),
             Fragment::Box(fragment) => RefOrAtomicRef::Ref(&fragment.base),
             Fragment::Text(fragment) => RefOrAtomicRef::Ref(&fragment.base),
+            Fragment::GlyphRun(fragment) => RefOrAtomicRef::Ref(&fragment.base),
             Fragment::AbsoluteOrFixedPositionedPlaceholder(_) => return None,
             Fragment::Positioning(fragment) => RefOrAtomicRef::Ref(&fragment.base),
             Fragment::Image(fragment) => RefOrAtomicRef::Ref(&fragment.base),
@@ -197,6 +218,7 @@ impl Fragment {
             },
             Fragment::AbsoluteOrFixedPositionedPlaceholder(..) |
             Fragment::Text(..) |
+            Fragment::GlyphRun(..) |
             Fragment::Image(..) |
             Fragment::IFrame(..) => {},
         }
@@ -216,6 +238,7 @@ impl Fragment {
             },
             Fragment::Positioning(fragment) => fragment.print(tree),
             Fragment::Text(fragment) => fragment.print(tree),
+            Fragment::GlyphRun(fragment) => fragment.print(tree),
             Fragment::Image(fragment) => fragment.print(tree),
             Fragment::IFrame(fragment) => fragment.print(tree),
         }
@@ -260,6 +283,7 @@ impl Fragment {
             Fragment::Positioning(fragment) => fragment.scrollable_overflow_for_parent(),
             Fragment::Text(fragment) => fragment.scrollable_overflow_for_parent(),
             Fragment::AbsoluteOrFixedPositionedPlaceholder(_) |
+            Fragment::GlyphRun(..) |
             Fragment::Image(..) |
             Fragment::IFrame(..) => self.base().map(|base| base.rect()).unwrap_or_default(),
         }
@@ -301,9 +325,10 @@ impl Fragment {
             // rectangle should include that.
             Fragment::Positioning(fragment) => Some(fragment.base.rect()),
             Fragment::AbsoluteOrFixedPositionedPlaceholder(_) => None,
-            Fragment::Text(..) | Fragment::Image(..) | Fragment::IFrame(..) => {
-                Some(self.base()?.rect())
-            },
+            Fragment::Text(..) |
+            Fragment::GlyphRun(..) |
+            Fragment::Image(..) |
+            Fragment::IFrame(..) => Some(self.base()?.rect()),
         }
     }
 
@@ -333,6 +358,7 @@ impl Fragment {
             )),
             Fragment::Text(_) |
             Fragment::AbsoluteOrFixedPositionedPlaceholder(_) |
+            Fragment::GlyphRun(_) |
             Fragment::Image(_) |
             Fragment::IFrame(_) => None,
         }
@@ -438,11 +464,28 @@ impl Fragment {
             Fragment::Text(fragment) => &fragment.run_data.inline_styles.style,
             Fragment::AbsoluteOrFixedPositionedPlaceholder(_) => return,
             Fragment::Positioning(fragment) => &fragment.style,
+            Fragment::GlyphRun(fragment) => &fragment.style,
             Fragment::Image(fragment) => &fragment.style,
             Fragment::IFrame(fragment) => &fragment.style,
             Fragment::Float(fragment) => &fragment.style,
         };
+        let old_style = shared_style.borrow().clone();
         *shared_style.borrow_mut() = new_style.clone();
+
+        // A math box paints a stretched surd or the glyphs of its own text as anonymous glyph run
+        // children which hold a copy of that box's style, so a restyle has to reach them too. A
+        // glyph run whose style came from a child box is that child's to repair.
+        if let Some(children) = self.children() {
+            for child in children.iter() {
+                let Fragment::GlyphRun(glyph_run) = child else {
+                    continue;
+                };
+                let mut glyph_run_style = glyph_run.style.borrow_mut();
+                if ServoArc::ptr_eq(&glyph_run_style, &old_style) {
+                    *glyph_run_style = new_style.clone();
+                }
+            }
+        }
     }
 
     pub(crate) fn retrieve_box_fragment(&self) -> Option<RefOrAtomicRef<'_, Arc<BoxFragment>>> {
@@ -619,6 +662,16 @@ impl TextFragment {
 impl ImageFragment {
     pub fn print(&self, tree: &mut PrintTree) {
         tree.add_item(format!("Image {:?}", self.base,));
+    }
+}
+
+impl GlyphRunFragment {
+    pub fn print(&self, tree: &mut PrintTree) {
+        tree.add_item(format!(
+            "GlyphRun {:?} num_glyphs={}",
+            self.base,
+            self.glyphs.len()
+        ));
     }
 }
 

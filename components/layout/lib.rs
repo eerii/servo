@@ -26,6 +26,7 @@ mod taffy;
 mod construct_modern;
 mod layout_root;
 mod lists;
+mod mathml;
 mod positioned;
 mod query;
 mod quotes;

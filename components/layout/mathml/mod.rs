@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use app_units::Au;
 use fonts::MathFontRef;
 use layout_api::{LayoutElement, LayoutNode};
-use malloc_size_of::{MallocSizeOf, MallocSizeOfOps};
+use malloc_size_of::{MallocConditionalSizeOf, MallocSizeOf, MallocSizeOfOps};
 use malloc_size_of_derive::MallocSizeOf;
 use mjw::dictionary::OperatorProperties;
 use mjw::element::{Role, role};
@@ -31,7 +31,7 @@ use mjw::style::{
     font_size, fraction_rule_thickness, is_cramped, is_true, moves_limits, mspace_length,
     operator_attributes, padded_parameters,
 };
-use script::layout_dom::ServoLayoutNode;
+use script::layout_dom::{ServoLayoutElement, ServoLayoutNode};
 use servo_arc::Arc;
 use style::Zero;
 use style::computed_values::direction::T as Direction;
@@ -44,16 +44,13 @@ use style::servo::selector_parser::PseudoElement;
 use style::values::computed::{BorderStyle, Color};
 use style::values::specified::align::AlignFlags;
 use style::values::specified::box_::Display;
-use web_atoms::local_name;
+use web_atoms::{local_name, ns};
 
-use crate::PropagatedBoxTreeData;
-use crate::SharedStyle;
 use crate::cell::ArcRefCell;
 use crate::containing_block::{
     ConstraintSpace, ContainingBlock, ContainingBlockSize, IndefiniteContainingBlock,
 };
 use crate::context::LayoutContext;
-
 use crate::dom::{BoxSlot, LayoutBox, WeakLayoutBox};
 use crate::dom_traversal::{
     BoxTreeString, Contents, NodeAndStyleInfo, NonReplacedContents, TraversalHandler,
@@ -77,6 +74,7 @@ use crate::positioned::{
 };
 use crate::sizing::{ComputeInlineContentSizes, ContentSizes, InlineContentSizesResult, LazySize};
 use crate::style_ext::{ComputedValuesExt, DisplayGeneratingBox, LayoutStyle};
+use crate::{PropagatedBoxTreeData, SharedStyle};
 
 fn device_pixel(layout_context: &LayoutContext) -> Au {
     Au::from_f32_px(1.0 / layout_context.style_context.device_pixel_ratio().get())
@@ -105,14 +103,26 @@ pub(crate) struct MathFormattingContext {
     /// Whether this box is, or is inside, the row a table cell lays out.
     cell_content: ArcRefCell<bool>,
     children: Vec<MathChild>,
-    /// The stretch the parent gives this box, taken at its next layout. Only an under/over
+    /// The stretch the parent gives this box, which it lays itself out with. Only an under/over
     /// construct forwards it, because it is the only one the inline stretch algorithm sizes.
-    pending_stretch: ArcRefCell<Option<StretchTarget>>,
+    pending_stretch: ArcRefCell<PendingStretch>,
+}
+
+/// The stretch constraint of a box, which reaches no heap of its own; only its cell does.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct PendingStretch(Option<StretchTarget>);
+
+impl MallocSizeOf for PendingStretch {
+    fn size_of(&self, _: &mut MallocSizeOfOps) -> usize {
+        0
+    }
 }
 
 impl MallocSizeOf for MathFormattingContext {
     fn size_of(&self, ops: &mut MallocSizeOfOps) -> usize {
-        self.children.size_of(ops)
+        self.children.size_of(ops) +
+            self.cell_content.size_of(ops) +
+            self.pending_stretch.size_of(ops)
     }
 }
 
@@ -158,10 +168,10 @@ struct Operator {
     replaces: bool,
 }
 
-// The attribute overrides are all `Copy`, so only the text has a heap size.
+// The attribute overrides are all `Copy`, so the text and the shared style are the heap sizes.
 impl MallocSizeOf for Operator {
     fn size_of(&self, ops: &mut MallocSizeOfOps) -> usize {
-        self.text.size_of(ops)
+        self.text.size_of(ops) + self.style.conditional_size_of(ops)
     }
 }
 
@@ -194,10 +204,10 @@ impl MathChild {
                 return;
             };
             let mut pending = math.pending_stretch.borrow_mut();
-            if *pending == stretch {
+            if pending.0 == stretch {
                 return;
             }
-            *pending = stretch;
+            pending.0 = stretch;
             independent.base.clear_fragments_and_dirty_fragment_cache();
             *independent.base.cached_inline_content_size.borrow_mut() = None;
         });
@@ -399,7 +409,7 @@ impl MathFormattingContext {
             is_math,
             cell_content: ArcRefCell::new(false),
             children,
-            pending_stretch: ArcRefCell::new(None),
+            pending_stretch: ArcRefCell::new(PendingStretch(None)),
         }
     }
 
@@ -508,10 +518,10 @@ impl MathFormattingContext {
     fn is_construct(&self) -> bool {
         matches!(
             self.kind,
-            MathLayoutKind::Fraction
-                | MathLayoutKind::Script(..)
-                | MathLayoutKind::UnderOver(..)
-                | MathLayoutKind::Multiscripts { .. }
+            MathLayoutKind::Fraction |
+                MathLayoutKind::Script(..) |
+                MathLayoutKind::UnderOver(..) |
+                MathLayoutKind::Multiscripts { .. }
         )
     }
 
@@ -823,8 +833,9 @@ impl MathFormattingContext {
                 axis,
             }),
         };
-        // The constraint the box this construct sits in gives it, which it passes to its base.
-        let stretch = self.pending_stretch.borrow_mut().take();
+        // The constraint the box this construct sits in gives it, which it passes to its base. It
+        // stays set: the parent replaces it when it has another one, and clears the cache with it.
+        let stretch = self.pending_stretch.borrow().0;
         let construct = self.crate_construct(ctx, kind, scripts, stretch, &children, add_space);
         let mut layout = mjw::layout::layout(ctx.style, ctx.font, construct, &children);
         self.place_prescripts(&mut layout, kind, &row.in_flow);
@@ -1015,8 +1026,8 @@ impl ComputeInlineContentSizes for MathFormattingContext {
                 attributes,
                 font_size,
                 ..
-            } = row.children[position]
-                && adds_space
+            } = row.children[position] &&
+                adds_space
             {
                 let (left, right) =
                     operator_spacing(font_size, row.properties[position], attributes);
@@ -1026,11 +1037,11 @@ impl ComputeInlineContentSizes for MathFormattingContext {
         // A stretched operator reaches the tallest sibling, so the row needs block metrics that the
         // content sizes do not carry. Only worth laying out where an operator stretches.
         let stretches = row.children.iter().enumerate().any(|(position, child)| {
-            matches!(child, RowChild::Operator { .. })
-                && row.properties[position].is_some_and(|properties| {
-                    properties.large_op
-                        || (properties.stretchy
-                            && properties.stretch_axis == mjw::dictionary::Axis::Block)
+            matches!(child, RowChild::Operator { .. }) &&
+                row.properties[position].is_some_and(|properties| {
+                    properties.large_op ||
+                        (properties.stretchy &&
+                            properties.stretch_axis == mjw::dictionary::Axis::Block)
                 })
         });
         // Laying a child out here needs a containing block the intrinsic pass does not have, so it
@@ -1149,7 +1160,7 @@ impl ComputeInlineContentSizes for MathFormattingContext {
                     font: &font,
                     device_pixel: device_pixel(layout_context),
                 };
-                let stretch = *self.pending_stretch.borrow();
+                let stretch = self.pending_stretch.borrow().0;
                 let construct =
                     self.crate_construct(ctx, kind, scripts, stretch, &children, adds_space);
                 mjw::layout::layout(ctx.style, ctx.font, construct, &children)
@@ -1828,8 +1839,8 @@ impl BoxLayout<'_> {
                 );
                 // A stretched child paints a box the queries have to find too, so the tree and the
                 // box slot share it.
-                if glyph.is_some()
-                    && let Some(fragment) = fragments.last()
+                if glyph.is_some() &&
+                    let Some(fragment) = fragments.last()
                 {
                     self.container.children[member].set_fragment(fragment.fragment.clone());
                 }
@@ -2149,16 +2160,20 @@ impl<'dom> TraversalHandler<'dom> for MathContainerBuilder<'_> {
 }
 
 pub(crate) fn is_math_cell(node: ServoLayoutNode<'_>) -> bool {
+    mathml_element(node).is_some_and(|element| *element.local_name() == local_name!("mtd"))
+}
+
+/// The element of a node in the MathML namespace, whose name then says what it is.
+fn mathml_element(node: ServoLayoutNode<'_>) -> Option<ServoLayoutElement<'_>> {
     node.as_element()
-        .is_some_and(|element| *element.local_name() == local_name!("mtd"))
+        .filter(|element| element.namespace() == &ns!(mathml))
 }
 
 /// The text an `<mo>` reads its dictionary properties from. An `<mo>` that holds an element is
 /// still an operator, but reads the default properties, which no text gives.
 /// <https://w3c.github.io/mathml-core/#dictionary-based-attributes>
 fn operator_text(node: ServoLayoutNode<'_>) -> Option<String> {
-    let element = node.as_element()?;
-    if *element.local_name() != local_name!("mo") {
+    if !mathml_element(node).is_some_and(|element| *element.local_name() == local_name!("mo")) {
         return None;
     }
     let mut text = String::new();
@@ -2175,7 +2190,7 @@ fn operator_text(node: ServoLayoutNode<'_>) -> Option<String> {
 
 /// <https://w3c.github.io/mathml-core/#dfn-space-like>
 fn is_space_like(node: ServoLayoutNode<'_>) -> bool {
-    let Some(element) = node.as_element() else {
+    let Some(element) = mathml_element(node) else {
         // Anonymous text is not space-like, and whitespace only text never becomes a child.
         return false;
     };

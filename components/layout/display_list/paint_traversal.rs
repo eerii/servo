@@ -14,8 +14,8 @@ use crate::display_list::{
     StackingContext, StackingContextFragments, resolve_underline_offset,
 };
 use crate::fragment_tree::{
-    BoxFragment, BoxFragmentWithStyle, Fragment, FragmentFlags, IFrameFragment, ImageFragment,
-    PositioningFragment, Tag, TextFragment,
+    BoxFragment, BoxFragmentWithStyle, Fragment, FragmentFlags, GlyphRunFragment, IFrameFragment,
+    ImageFragment, PositioningFragment, Tag, TextFragment,
 };
 use crate::geom::{PhysicalPoint, PhysicalRect};
 use crate::style_ext::ComputedValuesExt;
@@ -296,6 +296,10 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
                     }
                 }
             },
+            // A math box paints the glyphs of a stretched operator as inline-level content, with
+            // no line box around them, so a box whose whole content is such a run would otherwise
+            // never reach the phase that paints it.
+            Fragment::GlyphRun(..) => saw_inline_level_or_replaced = true,
             Fragment::AbsoluteOrFixedPositionedPlaceholder(..) |
             Fragment::Text(..) |
             Fragment::Image(..) |
@@ -390,6 +394,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
                     }
                 }
             },
+            Fragment::GlyphRun(glyph_run) => self.handler.visit_glyph_run(state, glyph_run),
             Fragment::AbsoluteOrFixedPositionedPlaceholder(_) |
             Fragment::Float(..) |
             Fragment::IFrame(_) |
@@ -423,6 +428,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
             Fragment::Positioning(..) => {
                 unreachable!("Unexpected direct descendant PositioningContext of inline.")
             },
+            Fragment::GlyphRun(glyph_run) => self.handler.visit_glyph_run(state, glyph_run),
             Fragment::Image(..) | Fragment::IFrame(..) => {
                 unreachable!("Unexpected replaced content direct descendant of inline.")
             },
@@ -557,6 +563,7 @@ pub(crate) trait PaintTraversalHandler {
         line_box_rect: PhysicalRect<Au>,
         fragment: &Arc<TextFragment>,
     );
+    fn visit_glyph_run(&mut self, _state: &TraversalState, _fragment: &Arc<GlyphRunFragment>) {}
     fn visit_positioning(&mut self, _state: &TraversalState, _fragment: &Arc<PositioningFragment>) {
     }
 

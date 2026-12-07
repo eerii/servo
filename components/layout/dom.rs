@@ -38,7 +38,8 @@ use crate::geom::PhysicalSize;
 use crate::layout_box_base::LayoutBoxBase;
 use crate::replaced::{CanvasInfo, IFrameInfo, ImageInfo, VideoInfo};
 use crate::style_ext::{
-    ComputedValuesExt, Display, DisplayGeneratingBox, DisplayLayoutInternal, DisplayOutside,
+    ComputedValuesExt, Display, DisplayGeneratingBox, DisplayInside, DisplayLayoutInternal,
+    DisplayOutside,
 };
 use crate::table::{TableLevelBox, WeakTableLevelBox};
 use crate::taffy::{TaffyItemBox, TaffyItemBoxInner};
@@ -905,6 +906,17 @@ impl<'dom> NodeExt<'dom> for ServoLayoutNode<'dom> {
         let Some(layout_box) = &*layout_box else {
             return false;
         };
+
+        // A MathML container caches what each of its children is to the row it lays out, so a
+        // child of one is rebuilt together with the container and not in place.
+        if let Display::GeneratingBox(parent_display) = Display::from(
+            self.parent_style(&layout_context.style_context)
+                .get_box()
+                .display,
+        ) && parent_display.display_inside() == DisplayInside::Math
+        {
+            return false;
+        }
 
         let info = NodeAndStyleInfo::new(*self, self.style(&layout_context.style_context));
         let box_style = info.style.get_box();

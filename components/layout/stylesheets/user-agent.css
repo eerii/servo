@@ -1,4 +1,5 @@
 @namespace url(http://www.w3.org/1999/xhtml);
+@namespace math url(http://www.w3.org/1998/Math/MathML);
 
 /* https://html.spec.whatwg.org/multipage#hidden-elements */
 area, base, basefont, datalist, head, link, meta, noembed,
@@ -492,4 +493,128 @@ input:is(
 )
 {
   user-select: none;
+}
+
+/* https://w3c.github.io/mathml-core/#user-agent-stylesheet */
+math|* {
+  font-size: math;
+  display: block math;
+  writing-mode: horizontal-tb !important;
+}
+
+math|math {
+  direction: ltr;
+  text-indent: 0;
+  letter-spacing: normal;
+  line-height: normal;
+  word-spacing: normal;
+  font-family: math;
+  font-size: inherit;
+  font-style: normal;
+  font-weight: normal;
+  display: inline math;
+  math-shift: normal;
+  math-style: compact;
+  math-depth: 0;
+}
+math|math[display="block" i] {
+  display: block math;
+  math-style: normal;
+}
+math|math[display="inline" i] {
+  display: inline math;
+  math-style: compact;
+}
+
+math|mfrac {
+  padding-inline: 1px;
+}
+math|mfrac > math|* {
+  math-depth: auto-add;
+  math-style: compact;
+}
+math|mfrac > math|*:nth-child(2) {
+  math-shift: compact;
+}
+
+math|msub > math|*:not(:first-child),
+math|msup > math|*:not(:first-child),
+math|msubsup > math|*:not(:first-child),
+math|mmultiscripts > math|*:not(:first-child),
+math|munder > math|*:not(:first-child),
+math|mover > math|*:not(:first-child),
+math|munderover > math|*:not(:first-child) {
+  math-depth: add(1);
+  math-style: compact;
+}
+math|munder[accentunder="true" i] > math|*:nth-child(2),
+math|mover[accent="true" i] > math|*:nth-child(2),
+math|munderover[accentunder="true" i] > math|*:nth-child(2),
+math|munderover[accent="true" i] > math|*:nth-child(3) {
+  /* The spec uses `inherit`, but stylo rescales an inherited `font-size: math` for
+     the child's depth, and `recompute_math_font_size_if_needed` skips a `calc()` size. */
+  font-size: calc(100%);
+}
+math|msub > math|*:nth-child(2),
+math|msubsup > math|*:nth-child(2),
+math|mmultiscripts > math|*:nth-child(even),
+math|mmultiscripts > math|mprescripts ~ math|*:nth-child(odd),
+math|mover[accent="true" i] > math|*:first-child,
+math|munderover[accent="true" i] > math|*:first-child {
+  math-shift: compact;
+}
+math|mmultiscripts > math|mprescripts ~ math|*:nth-child(even) {
+  math-shift: inherit;
+}
+
+math|mroot > math|*:not(:first-child) {
+  math-depth: add(2);
+  math-style: compact;
+}
+math|mroot,
+math|msqrt {
+  math-shift: compact;
+}
+
+math|mtable {
+  display: inline-table;
+  math-style: compact;
+}
+
+math|mtr {
+  display: table-row;
+}
+
+math|mtd {
+  display: table-cell;
+  /* Centering inside table cells should rely on box alignment properties.
+     See https://github.com/w3c/mathml-core/issues/156 */
+  text-align: center;
+  padding: 0.5ex 0.4em;
+}
+
+math|mi {
+  text-transform: math-auto;
+}
+
+math|merror {
+  border: 1px solid red;
+  background-color: lightYellow;
+}
+
+math|mphantom {
+  visibility: hidden;
+}
+
+math|maction > math|*:not(:first-child) {
+  display: none;
+}
+
+math|semantics > math|*:not(:first-child) {
+  display: none;
+}
+
+math|ms:before,
+math|ms:after {
+  content: "\0022";
 }

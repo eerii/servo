@@ -33,6 +33,7 @@ use crate::formatting_contexts::{
 };
 use crate::fragment_tree::FragmentFlags;
 use crate::layout_box_base::LayoutBoxBase;
+use crate::mathml::{MathFormattingContext, is_math_cell};
 use crate::positioned::AbsolutelyPositionedBox;
 use crate::style_ext::{ComputedValuesExt, DisplayGeneratingBox, DisplayInside, DisplayOutside};
 use crate::table::{AnonymousTableContent, AnonymousTableContentElement, Table};
@@ -46,6 +47,12 @@ impl BlockFormattingContext {
         is_list_item: bool,
         kind: BlockFormattingContextKind,
     ) -> Self {
+        // A MathML cell lays its children out as one anonymous `mrow`, and not as the block-level
+        // boxes of an ordinary cell.
+        // <https://w3c.github.io/mathml-core/#entry-in-table-or-matrix-mtd>
+        if is_math_cell(info.node) {
+            return MathFormattingContext::cell(context, info, contents, propagated_data);
+        }
         Self::from_block_container(
             BlockContainer::construct(context, info, contents, propagated_data, is_list_item),
             kind,

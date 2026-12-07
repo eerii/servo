@@ -139,6 +139,7 @@ pub(crate) enum DisplayInside {
     Flex,
     Grid,
     Table,
+    Math,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1478,6 +1479,7 @@ impl From<stylo::Display> for Display {
             stylo::DisplayInside::Flex => DisplayInside::Flex,
             stylo::DisplayInside::Grid => DisplayInside::Grid,
             stylo::DisplayInside::Table => DisplayInside::Table,
+            stylo::DisplayInside::Math => DisplayInside::Math,
 
             // These should not be values of DisplayInside, but oh well
             stylo::DisplayInside::None => return Display::None,
